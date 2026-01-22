@@ -1,0 +1,253 @@
+-- Speed Glitch - Air Only (LocalScript)
+-- GUI autocontida | Speed físico no ar | Controle suave
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+
+-- Player / Character
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+-- Atualiza character ao respawn
+player.CharacterAdded:Connect(function(char)
+	character = char
+	humanoid = character:WaitForChild("Humanoid")
+end)
+
+-- Função segura para pegar Humanoid
+local function getHumanoid()
+	local char = player.Character
+	if not char then return nil end
+	return char:FindFirstChildOfClass("Humanoid")
+end
+
+-- ================= CONFIG =================
+
+local DEFAULT_SPEED = 16
+local MIN_SPEED = 16
+local MAX_SPEED = 300
+
+local enabled = false
+local airSpeed = 60
+
+-- ================= GUI =================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AirSpeedGlitchGui"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.fromOffset(260, 170)
+main.Position = UDim2.fromScale(0.5, 0.5)
+main.AnchorPoint = Vector2.new(0.5, 0.5)
+main.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
+main.BorderSizePixel = 0
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 14)
+
+-- Header
+local header = Instance.new("Frame", main)
+header.Size = UDim2.new(1, 0, 0, 36)
+header.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+header.BorderSizePixel = 0
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 14)
+
+local title = Instance.new("TextLabel", header)
+title.Size = UDim2.new(1, -80, 1, 0)
+title.Position = UDim2.fromOffset(12, 0)
+title.BackgroundTransparency = 1
+title.Text = "Air Speed Glitch"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextColor3 = Color3.fromRGB(230,230,230)
+
+local function headerBtn(txt, x)
+	local b = Instance.new("TextButton", header)
+	b.Size = UDim2.fromOffset(22, 22)
+	b.Position = UDim2.fromOffset(x, 7)
+	b.Text = txt
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.BackgroundColor3 = Color3.fromRGB(55,55,55)
+	b.TextColor3 = Color3.fromRGB(220,220,220)
+	b.BorderSizePixel = 0
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	return b
+end
+
+local minimize = headerBtn("-", 206)
+local close = headerBtn("X", 232)
+
+-- Content
+local content = Instance.new("Frame", main)
+content.Position = UDim2.fromOffset(0, 36)
+content.Size = UDim2.new(1, 0, 1, -36)
+content.BackgroundTransparency = 1
+
+-- Toggle
+local toggle = Instance.new("TextButton", content)
+toggle.Size = UDim2.fromOffset(220, 34)
+toggle.Position = UDim2.fromOffset(20, 12)
+toggle.Text = "OFF"
+toggle.Font = Enum.Font.GothamBold
+toggle.TextSize = 14
+toggle.TextColor3 = Color3.new(1,1,1)
+toggle.BackgroundColor3 = Color3.fromRGB(160,60,60)
+toggle.BorderSizePixel = 0
+Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 10)
+
+-- Slider
+local bar = Instance.new("Frame", content)
+bar.Size = UDim2.fromOffset(220, 8)
+bar.Position = UDim2.fromOffset(20, 70)
+bar.BackgroundColor3 = Color3.fromRGB(55,55,55)
+bar.BorderSizePixel = 0
+Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
+
+local fill = Instance.new("Frame", bar)
+fill.Size = UDim2.new(0,0,1,0)
+fill.BackgroundColor3 = Color3.fromRGB(90,170,255)
+fill.BorderSizePixel = 0
+Instance.new("UICorner", fill).CornerRadius = UDim.new(1,0)
+
+local knob = Instance.new("Frame", bar)
+knob.Size = UDim2.fromOffset(16,16)
+knob.AnchorPoint = Vector2.new(0.5,0.5)
+knob.Position = UDim2.new(0,0,0.5,0)
+knob.BackgroundColor3 = Color3.fromRGB(235,235,235)
+knob.BorderSizePixel = 0
+Instance.new("UICorner", knob).CornerRadius = UDim.new(1,0)
+
+local label = Instance.new("TextLabel", content)
+label.Size = UDim2.fromOffset(220, 20)
+label.Position = UDim2.fromOffset(20, 84)
+label.BackgroundTransparency = 1
+label.Font = Enum.Font.Gotham
+label.TextSize = 12
+label.TextColor3 = Color3.fromRGB(200,200,200)
+label.Text = "Speed: "..airSpeed
+
+-- Toggle logic
+toggle.MouseButton1Click:Connect(function()
+	enabled = not enabled
+	toggle.Text = enabled and "ON" or "OFF"
+	toggle.BackgroundColor3 = enabled and Color3.fromRGB(60,170,90) or Color3.fromRGB(160,60,60)
+end)
+
+-- Slider logic
+local dragging = false
+local function updateSlider(x)
+	local r = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+	airSpeed = math.floor(MIN_SPEED + (MAX_SPEED - MIN_SPEED) * r)
+	fill.Size = UDim2.new(r,0,1,0)
+	knob.Position = UDim2.new(r,0,0.5,0)
+	label.Text = "Speed: "..airSpeed
+end
+
+bar.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		updateSlider(i.Position.X)
+	end
+end)
+
+UIS.InputChanged:Connect(function(i)
+	if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+		updateSlider(i.Position.X)
+	end
+end)
+
+UIS.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = false
+	end
+end)
+
+-- Minimize / Close
+local minimized = false
+minimize.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	content.Visible = not minimized
+	main.Size = minimized and UDim2.fromOffset(260,36) or UDim2.fromOffset(260,170)
+end)
+
+close.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
+
+-- Drag GUI
+do
+	local draggingUI = false
+	local dragStart
+	local startPos
+
+	header.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 then
+			draggingUI = true
+			dragStart = i.Position
+			startPos = main.Position
+		end
+	end)
+
+	UIS.InputChanged:Connect(function(i)
+		if draggingUI and i.UserInputType == Enum.UserInputType.MouseMovement then
+			local delta = i.Position - dragStart
+			main.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 then
+			draggingUI = false
+		end
+	end)
+end
+
+-- ================= SPEED GLITCH REAL =================
+
+RunService.Heartbeat:Connect(function()
+	local hum = getHumanoid()
+	if not hum or hum.Health <= 0 then return end
+
+	local root = hum.Parent:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	if not enabled then return end
+
+	local state = hum:GetState()
+	if state ~= Enum.HumanoidStateType.Jumping
+	and state ~= Enum.HumanoidStateType.Freefall then
+		return
+	end
+
+	local moveDir = hum.MoveDirection
+	if moveDir.Magnitude == 0 then return end
+
+	local currentVel = root.AssemblyLinearVelocity
+
+	-- Conversão do slider (controle bom)
+	local multiplier = math.clamp(airSpeed / 50, 1, 6)
+	local targetVel = moveDir * (DEFAULT_SPEED * multiplier)
+
+	local smooth = 0.15
+	local horizontal = Vector3.new(currentVel.X, 0, currentVel.Z)
+	local newHorizontal = horizontal:Lerp(
+		Vector3.new(targetVel.X, 0, targetVel.Z),
+		smooth
+	)
+
+	root.AssemblyLinearVelocity = Vector3.new(
+		newHorizontal.X,
+		currentVel.Y,
+		newHorizontal.Z
+	)
+end)
